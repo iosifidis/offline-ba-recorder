@@ -19,7 +19,7 @@ cmake -B build
 cmake --build build -j4 --config Release
 bash ./models/download-ggml-model.sh small-q5_1
 
-# 2. Μεταγλώττιση llama.cpp (llama-completion) & λήψη Qwen2.5-1.5B-Instruct (Q4_K_M)
+# 2. Μεταγλώττιση llama.cpp (llama-completion) & λήψη Gemma-3-1B-IT (Q4_K_M)
 cd ~
 if [ ! -d llama.cpp ]; then
   git clone --depth 1 https://github.com/ggerganov/llama.cpp.git
@@ -29,9 +29,9 @@ cmake -B build -DLLAMA_CURL=OFF
 cmake --build build -j4 --config Release --target llama-completion llama-cli
 
 mkdir -p ~/llama.cpp/models
-if [ ! -s ~/llama.cpp/models/qwen2.5-1.5b-instruct-q4_k_m.gguf ]; then
-  wget -O ~/llama.cpp/models/qwen2.5-1.5b-instruct-q4_k_m.gguf \
-    "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+if [ ! -s ~/llama.cpp/models/gemma-3-1b-it-Q4_K_M.gguf ]; then
+  wget -O ~/llama.cpp/models/gemma-3-1b-it-Q4_K_M.gguf \
+    "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf"
 fi
 
 # 3. Ρύθμιση Termux:Widget external apps & φάκελοι εργασίας

@@ -6,7 +6,7 @@ mkdir -p "$WORK_DIR"
 WHISPER_BIN="$HOME/whisper.cpp/build/bin/whisper-cli"
 WHISPER_MODEL="$HOME/whisper.cpp/models/ggml-small-q5_1.bin"
 LLAMA_BIN="$HOME/llama.cpp/build/bin/llama-completion"
-LLAMA_MODEL="$HOME/llama.cpp/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+LLAMA_MODEL="$HOME/llama.cpp/models/gemma-3-1b-it-Q4_K_M.gguf"
 PID_FILE="$HOME/.ba_recording.pid"
 PROC_LOCK="$HOME/.ba_processing.pid"
 
@@ -128,7 +128,7 @@ fi
 termux-notification \
   --id "ba_proc" \
   --title "🧠 [2/2] Ανάλυση Απαιτήσεων BA..." \
-  --content "Επεξεργασία τμημάτων με Qwen2.5-1.5B..." \
+  --content "Επεξεργασία τμημάτων με Gemma-3-1B..." \
   --ongoing
 
 # Σπάσιμο του transcript σε κομμάτια των 250 λέξεων (~1000-1250 tokens στα Ελληνικά, ασφαλές για -c 2048)
@@ -144,12 +144,12 @@ for WORD_FILE in "$TMP_DIR"/words_*; do
   MAP_PROMPT="$TMP_DIR/map_prompt_${CHUNK_IDX}.txt"
 
   cat << EOP > "$MAP_PROMPT"
-<|im_start|>system
-Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια. Γράψε συνοπτικά bullet points στα Ελληνικά.<|im_end|>
-<|im_start|>user
+<start_of_turn>user
+Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια. Γράψε συνοπτικά bullet points στα Ελληνικά.
+
 Απόσπασμα #$CHUNK_IDX:
-$CHUNK_TEXT<|im_end|>
-<|im_start|>assistant
+$CHUNK_TEXT<end_of_turn>
+<start_of_turn>model
 EOP
 
   echo "--- Σημειώσεις Τμήματος $CHUNK_IDX ---" >> "$COMBINED_NOTES"
@@ -182,11 +182,11 @@ while [ "$(wc -w < "$COMBINED_NOTES")" -gt 450 ]; do
     R_TEXT=$(tr "\n" " " < "$R_FILE")
     R_PROMPT="$TMP_DIR/r_prompt_${REDUCE_ROUND}_$(basename "$R_FILE").txt"
     cat << EOP > "$R_PROMPT"
-<|im_start|>system
-Είσαι Business Analyst. Συγχώνευσε και συμπύκνωσε τις παρακάτω σημειώσεις στα Ελληνικά διατηρώντας όλα τα ουσιαστικά γεγονότα, απαιτήσεις και ερωτήματα σε σύντομα bullet points.<|im_end|>
-<|im_start|>user
-$R_TEXT<|im_end|>
-<|im_start|>assistant
+<start_of_turn>user
+Είσαι Business Analyst. Συγχώνευσε και συμπύκνωσε τις παρακάτω σημειώσεις στα Ελληνικά διατηρώντας όλα τα ουσιαστικά γεγονότα, απαιτήσεις και ερωτήματα σε σύντομα bullet points.
+
+$R_TEXT<end_of_turn>
+<start_of_turn>model
 EOP
     "$LLAMA_BIN" \
       -m "$LLAMA_MODEL" \
@@ -209,10 +209,10 @@ done
 # --- Τελική Σύνθεση (Reduce) ---
 REDUCE_PROMPT="$TMP_DIR/reduce_prompt.txt"
 cat << EOP > "$REDUCE_PROMPT"
-<|im_start|>system
+<start_of_turn>user
 Είσαι Senior Business & Systems Analyst. Συνθέτεις τις σημειώσεις μιας συνέντευξης πελάτη σε ένα ολοκληρωμένο, επαγγελματικό έγγραφο απαιτήσεων στα Ελληνικά.
-Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.<|im_end|>
-<|im_start|>user
+Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.
+
 Με βάση τις παρακάτω εξαχθείσες σημειώσεις από όλη τη διάρκεια της συνέντευξης, σύνταξε την τελική ανάλυση στις εξής 5 ενότητες:
 
 1. **Σύνοψη Συνέντευξης (Executive Summary)** (3-5 προτάσεις)
@@ -222,8 +222,8 @@ cat << EOP > "$REDUCE_PROMPT"
 5. **Ανοιχτά Ερωτήματα & Ασάφειες προς Διευκρίνιση (Open Questions)**
 
 Σημειώσεις Συνέντευξης:
-$(cat "$COMBINED_NOTES")<|im_end|>
-<|im_start|>assistant
+$(cat "$COMBINED_NOTES")<end_of_turn>
+<start_of_turn>model
 EOP
 
 {
