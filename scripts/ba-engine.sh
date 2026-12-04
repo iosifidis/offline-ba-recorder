@@ -116,6 +116,8 @@ if [ ! -s "$TRANSCRIPT_FILE" ]; then
       -l el \
       -t 3 \
       -mc 0 \
+      --no-fallback \
+      -et 2.4 \
       -otxt \
       -of "${SEG%.wav}" >/dev/null 2>&1
     sleep 10
@@ -131,8 +133,8 @@ termux-notification \
   --content "Επεξεργασία τμημάτων με Gemma-3-1B..." \
   --ongoing
 
-# Σπάσιμο του transcript σε κομμάτια των 250 λέξεων (~1000-1250 tokens στα Ελληνικά, ασφαλές για -c 2048)
-tr -s "[:space:]" "\n" < "$TRANSCRIPT_FILE" | split -l 250 -d - "$TMP_DIR/words_"
+# Σπάσιμο του transcript σε κομμάτια των 180 λέξεων (~900-1150 tokens στα Ελληνικά, ασφαλές για -c 2048)
+tr -s "[:space:]" "\n" < "$TRANSCRIPT_FILE" | split -l 180 -d - "$TMP_DIR/words_"
 
 COMBINED_NOTES="$TMP_DIR/combined_notes.txt"
 : > "$COMBINED_NOTES"
@@ -145,7 +147,8 @@ for WORD_FILE in "$TMP_DIR"/words_*; do
 
   cat << EOP > "$MAP_PROMPT"
 <start_of_turn>user
-Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια. Γράψε συνοπτικά bullet points στα Ελληνικά.
+Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια.
+Απάντησε ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά με συνοπτικά bullet points.
 
 Απόσπασμα #$CHUNK_IDX:
 $CHUNK_TEXT<end_of_turn>
@@ -160,8 +163,11 @@ EOP
     -b 256 \
     -n 512 \
     -t 3 \
-    --temp 0.1 \
-    --repeat-penalty 1.15 \
+    --temp 0.3 \
+    --top-k 64 \
+    --top-p 0.95 \
+    --min-p 0.0 \
+    --repeat-penalty 1.05 \
     --no-display-prompt -no-cnv \
     -e >> "$COMBINED_NOTES"
   echo "" >> "$COMBINED_NOTES"
@@ -183,7 +189,7 @@ while [ "$(wc -w < "$COMBINED_NOTES")" -gt 450 ]; do
     R_PROMPT="$TMP_DIR/r_prompt_${REDUCE_ROUND}_$(basename "$R_FILE").txt"
     cat << EOP > "$R_PROMPT"
 <start_of_turn>user
-Είσαι Business Analyst. Συγχώνευσε και συμπύκνωσε τις παρακάτω σημειώσεις στα Ελληνικά διατηρώντας όλα τα ουσιαστικά γεγονότα, απαιτήσεις και ερωτήματα σε σύντομα bullet points.
+Είσαι Business Analyst. Συγχώνευσε και συμπύκνωσε τις παρακάτω σημειώσεις ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά διατηρώντας όλα τα ουσιαστικά γεγονότα, απαιτήσεις και ερωτήματα σε σύντομα bullet points.
 
 $R_TEXT<end_of_turn>
 <start_of_turn>model
@@ -195,8 +201,11 @@ EOP
       -b 256 \
       -n 300 \
       -t 3 \
-      --temp 0.1 \
-      --repeat-penalty 1.15 \
+      --temp 0.3 \
+      --top-k 64 \
+      --top-p 0.95 \
+      --min-p 0.0 \
+      --repeat-penalty 1.05 \
       --no-display-prompt -no-cnv \
       -e >> "$NEXT_NOTES"
     echo "" >> "$NEXT_NOTES"
@@ -222,7 +231,9 @@ cat << EOP > "$REDUCE_PROMPT"
 5. **Ανοιχτά Ερωτήματα & Ασάφειες προς Διευκρίνιση (Open Questions)**
 
 Σημειώσεις Συνέντευξης:
-$(cat "$COMBINED_NOTES")<end_of_turn>
+$(cat "$COMBINED_NOTES")
+
+Σημαντικό: Γράψε όλη την ανάλυση ΑΠΟΚΛΕΙΣΤΙΚΑ στην ελληνική γλώσσα (ελληνικό αλφάβητο). Μην χρησιμοποιήσεις καμία άλλη γλώσσα.<end_of_turn>
 <start_of_turn>model
 EOP
 
@@ -241,8 +252,11 @@ EOP
     -b 256 \
     -n 1024 \
     -t 3 \
-    --temp 0.2 \
-    --repeat-penalty 1.15 \
+    --temp 0.3 \
+    --top-k 64 \
+    --top-p 0.95 \
+    --min-p 0.0 \
+    --repeat-penalty 1.05 \
     --no-display-prompt -no-cnv \
     -e
 } > "$SUMMARY_FILE"
