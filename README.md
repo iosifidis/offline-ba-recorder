@@ -7,7 +7,7 @@
 Η αρχιτεκτονική λειτουργεί 100% από την οθόνη αφής (touch-first) χωρίς πληκτρολόγιο και χωρίς σύνδεση στο διαδίκτυο κατά τη χρήση:
 1. **Καταγραφή Ήχου:** Το `termux-microphone-record` (μέσω `Termux:API`) καταγράφει τη συνέντευξη σε μορφή AAC (`.m4a`), ενώ το `ffmpeg` τη μετατρέπει αυτόματα σε 16 kHz mono PCM `.wav`.
 2. **Απομαγνητοφώνηση (Speech-to-Text):** Το `whisper.cpp` (`whisper-cli`) με το quantized ελληνικό μοντέλο `ggml-small-q5_1.bin` παράγει πλήρη απομαγνητοφώνηση στα Ελληνικά.
-3. **Map-Reduce Ανάλυση Απαιτήσεων (LLM):** Για να αποφεύγεται η απώλεια πληροφοριών σε πολύωρες συναντήσεις, το κείμενο κατατέμνεται ανά 1.200 λέξεις. Το `llama.cpp` (`llama-completion`) με το μοντέλο `Qwen2.5-1.5B-Instruct (Q4_K_M)` εξάγει γεγονότα ανά τμήμα (Map) και στη συνέχεια συνθέτει ένα δομημένο **Business Analysis Report** σε Markdown (Reduce).
+3. **Map-Reduce Ανάλυση Απαιτήσεων (LLM):** Για να αποφεύγεται η απώλεια πληροφοριών σε πολύωρες συναντήσεις, το κείμενο κατατέμνεται ανά 180 λέξεις. Το `llama.cpp` (`llama-completion`) με το μοντέλο `Gemma-3-1B-IT (Q4_K_M)` εξάγει γεγονότα ανά τμήμα (Map) και στη συνέχεια συνθέτει ένα δομημένο **Business Analysis Report** σε Markdown (Reduce).
 
 ---
 
@@ -27,9 +27,9 @@
 ### Πακέτα Termux
 - `git`, `cmake`, `clang`, `make`, `wget`, `coreutils`, `findutils`, `termux-api`, `ffmpeg`, `openssh`
 
-### Μοντέλα AI (~1.3 GB συνολικά)
+### Μοντέλα AI (~1.0 GB συνολικά)
 - **Whisper:** `ggml-small-q5_1.bin` (~182 MB)
-- **LLM:** `qwen2.5-1.5b-instruct-q4_k_m.gguf` (~1.1 GB)
+- **LLM:** `gemma-3-1b-it-Q4_K_M.gguf` (~806 MB)
 
 ---
 
@@ -71,7 +71,7 @@
 4. Εκκίνηση του Termux στη συσκευή (ώστε να αρχικοποιηθεί το περιβάλλον bootstrap) και εκτέλεση του `scripts/install_on_device.sh`:
    - Ενημερώνει τα πακέτα Termux και εγκαθιστά `git`, `cmake`, `clang`, `make`, `wget`, `termux-api`, `ffmpeg`, `openssh`.
    - Μεταγλωττίζει το `whisper.cpp` (`-j4`) και κατεβάζει το μοντέλο `small-q5_1`.
-   - Μεταγλωττίζει το `llama.cpp` (`-DLLAMA_CURL=OFF`, `--target llama-completion llama-cli`) και κατεβάζει το `qwen2.5-1.5b-instruct-q4_k_m.gguf`.
+   - Μεταγλωττίζει το `llama.cpp` (`-DLLAMA_CURL=OFF`, `--target llama-completion llama-cli`) και κατεβάζει το `gemma-3-1b-it-Q4_K_M.gguf`.
    - Ενεργοποιεί το `allow-external-apps = true` στο `~/.termux/termux.properties` και καλεί `termux-reload-settings`.
 5. Τοποθέτηση των scripts λειτουργίας στο Termux:
    - `scripts/ba-engine.sh` → `~/ba-engine.sh`
@@ -105,7 +105,7 @@
         - Πάτημα στο `2_Stop_And_Analyze.sh` από το widget στην αρχική οθόνη.
       - Αμέσως εμφανίζεται toast επιβεβαίωσης και η συσκευή μπορεί να κλειδωθεί/αφεθεί στην άκρη. Στο παρασκήνιο εκτελούνται αυτόματα και σειριακά:
         1. **`⏳ [1/2] Απομαγνητοφώνηση...`**: Μετατροπή `.m4a → .wav` (`ffmpeg`) και μετατροπή ομιλίας σε ελληνικό κείμενο (`whisper-cli`).
-        2. **`🧠 [2/2] Ανάλυση Απαιτήσεων BA...`**: Κατάτμηση σε τμήματα των 1.200 λέξεων και Map-Reduce σύνθεση μέσω `Qwen2.5-1.5B` (`llama-completion`).
+        2. **`🧠 [2/2] Ανάλυση Απαιτήσεων BA...`**: Κατάτμηση σε τμήματα των 180 λέξεων και Map-Reduce σύνθεση μέσω `Gemma-3-1B` (`llama-completion`).
    3. **Ολοκλήρωση:**
       - Μόλις τελειώσει η ανάλυση, η συσκευή δονείται και εμφανίζει ειδοποίηση: **`✅ Ολοκληρώθηκε η Ανάλυση BA (<CLIENT>)`**.
 
@@ -159,7 +159,7 @@ mkdir -p "$WORK_DIR"
 WHISPER_BIN="$HOME/whisper.cpp/build/bin/whisper-cli"
 WHISPER_MODEL="$HOME/whisper.cpp/models/ggml-small-q5_1.bin"
 LLAMA_BIN="$HOME/llama.cpp/build/bin/llama-completion"
-LLAMA_MODEL="$HOME/llama.cpp/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+LLAMA_MODEL="$HOME/llama.cpp/models/gemma-3-1b-it-Q4_K_M.gguf"
 PID_FILE="$HOME/.ba_recording.pid"
 
 CLIENT_NAME="${1:-client}"
@@ -235,7 +235,10 @@ ffmpeg -y -i "$RAW_AUDIO" -ar 16000 -ac 1 -c:a pcm_s16le "$AUDIO_FILE" >/dev/nul
   -m "$WHISPER_MODEL" \
   -f "$AUDIO_FILE" \
   -l el \
-  -t 6 \
+  -t 3 \
+  -mc 0 \
+  --no-fallback \
+  -et 2.4 \
   -otxt \
   -of "${BASE_FILE}_transcript" >/dev/null 2>&1
 
@@ -243,11 +246,11 @@ ffmpeg -y -i "$RAW_AUDIO" -ar 16000 -ac 1 -c:a pcm_s16le "$AUDIO_FILE" >/dev/nul
 termux-notification \
   --id "ba_proc" \
   --title "🧠 [2/2] Ανάλυση Απαιτήσεων BA..." \
-  --content "Επεξεργασία τμημάτων με Qwen2.5-1.5B..." \
+  --content "Επεξεργασία τμημάτων με Gemma-3-1B..." \
   --ongoing
 
-# Σπάσιμο του transcript σε κομμάτια των 700 λέξεων (ασφαλές για -c 2048 και 3.5GB RAM)
-tr -s "[:space:]" "\n" < "$TRANSCRIPT_FILE" | split -l 700 -d - "$TMP_DIR/words_"
+# Σπάσιμο του transcript σε κομμάτια των 180 λέξεων (~900-1150 tokens στα Ελληνικά, ασφαλές για -c 2048)
+tr -s "[:space:]" "\n" < "$TRANSCRIPT_FILE" | split -l 180 -d - "$TMP_DIR/words_"
 
 COMBINED_NOTES="$TMP_DIR/combined_notes.txt"
 : > "$COMBINED_NOTES"
@@ -259,12 +262,13 @@ for WORD_FILE in "$TMP_DIR"/words_*; do
   MAP_PROMPT="$TMP_DIR/map_prompt_${CHUNK_IDX}.txt"
 
   cat << EOP > "$MAP_PROMPT"
-<|im_start|>system
-Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια. Γράψε συνοπτικά bullet points στα Ελληνικά.<|im_end|>
-<|im_start|>user
+<start_of_turn>user
+Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια.
+Απάντησε ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά με συνοπτικά bullet points.
+
 Απόσπασμα #$CHUNK_IDX:
-$CHUNK_TEXT<|im_end|>
-<|im_start|>assistant
+$CHUNK_TEXT<end_of_turn>
+<start_of_turn>model
 EOP
 
   echo "--- Σημειώσεις Τμήματος $CHUNK_IDX ---" >> "$COMBINED_NOTES"
@@ -272,10 +276,14 @@ EOP
     -m "$LLAMA_MODEL" \
     -f "$MAP_PROMPT" \
     -c 2048 \
+    -b 256 \
     -n 512 \
-    -t 6 \
-    --temp 0.1 \
-    --repeat-penalty 1.15 \
+    -t 3 \
+    --temp 0.3 \
+    --top-k 64 \
+    --top-p 0.95 \
+    --min-p 0.0 \
+    --repeat-penalty 1.05 \
     --no-display-prompt -no-cnv \
     -e >> "$COMBINED_NOTES"
   echo "" >> "$COMBINED_NOTES"
@@ -286,10 +294,10 @@ done
 # --- Τελική Σύνθεση (Reduce) ---
 REDUCE_PROMPT="$TMP_DIR/reduce_prompt.txt"
 cat << EOP > "$REDUCE_PROMPT"
-<|im_start|>system
+<start_of_turn>user
 Είσαι Senior Business & Systems Analyst. Συνθέτεις τις σημειώσεις μιας συνέντευξης πελάτη σε ένα ολοκληρωμένο, επαγγελματικό έγγραφο απαιτήσεων στα Ελληνικά.
-Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.<|im_end|>
-<|im_start|>user
+Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.
+
 Με βάση τις παρακάτω εξαχθείσες σημειώσεις από όλη τη διάρκεια της συνέντευξης, σύνταξε την τελική ανάλυση στις εξής 5 ενότητες:
 
 1. **Σύνοψη Συνέντευξης (Executive Summary)** (3-5 προτάσεις)
@@ -299,8 +307,10 @@ cat << EOP > "$REDUCE_PROMPT"
 5. **Ανοιχτά Ερωτήματα & Ασάφειες προς Διευκρίνιση (Open Questions)**
 
 Σημειώσεις Συνέντευξης:
-$(cat "$COMBINED_NOTES")<|im_end|>
-<|im_start|>assistant
+$(cat "$COMBINED_NOTES")
+
+Σημαντικό: Γράψε όλη την ανάλυση ΑΠΟΚΛΕΙΣΤΙΚΑ στην ελληνική γλώσσα (ελληνικό αλφάβητο). Μην χρησιμοποιήσεις καμία άλλη γλώσσα.<end_of_turn>
+<start_of_turn>model
 EOP
 
 {
@@ -315,10 +325,14 @@ EOP
     -m "$LLAMA_MODEL" \
     -f "$REDUCE_PROMPT" \
     -c 3072 \
+    -b 256 \
     -n 1024 \
-    -t 6 \
-    --temp 0.2 \
-    --repeat-penalty 1.15 \
+    -t 3 \
+    --temp 0.3 \
+    --top-k 64 \
+    --top-p 0.95 \
+    --min-p 0.0 \
+    --repeat-penalty 1.05 \
     --no-display-prompt -no-cnv \
     -e
 } > "$SUMMARY_FILE"
@@ -373,7 +387,7 @@ fi
   - Ενεργοποιημένο `allow-external-apps = true` στο `~/.termux/termux.properties`.
 - **Binaries & Μοντέλα:**
   - `~/whisper.cpp/build/bin/whisper-cli` (`5.5M`) + `ggml-small-q5_1.bin` (`182M`).
-  - `~/llama.cpp/build/bin/llama-completion` + `qwen2.5-1.5b-instruct-q4_k_m.gguf` (`1.1G`).
+  - `~/llama.cpp/build/bin/llama-completion` + `gemma-3-1b-it-Q4_K_M.gguf` (`806M`, branch `feat/gemma-3-1b`).
 - **End-to-End Pipeline:**
   - `termux-toast` & `termux-notification`: επιτυχής εμφάνιση και αφαίρεση ειδοποίησης.
   - `termux-microphone-record -e aac` → `ffmpeg` (`.m4a` → 16 kHz mono `.wav`) → `whisper-cli -l el`: παρήγαγε κανονικά αρχείο απομαγνητοφώνησης.
@@ -408,3 +422,17 @@ fi
 - **Χρήση `llama-completion` για batch/script pipelines:** Σε νεότερα builds του `llama.cpp`, το `llama-completion -no-cnv` αντικαθιστά τη non-interactive χρήση του `llama-cli` για αυτοματοποιημένα shell scripts.
 - **Επιβεβαίωση format ήχου σε Android:** Το `termux-microphone-record` βασίζεται στο `MediaRecorder` του Android (AAC/AMR/Opus)· η ύπαρξη `ffmpeg` στο pipeline εξασφαλίζει συμβατότητα 100% με το `whisper.cpp`.
 - **Διαχείριση ενέργειας & θερμοκρασίας:** Η χρήση `-t 6` (αντί για 8) και `-j4` κατά τη μεταγλώττιση αποφεύγει θερμικό throttling και OOM στον Snapdragon 625, ενώ το `termux-wake-lock` διασφαλίζει αδιάλειπτη λειτουργία με κλειστή οθόνη.
+
+---
+
+## 8. Σύγκριση & Ρυθμίσεις Μοντέλων (Model Settings Reference)
+
+Παρακάτω συνοψίζονται οι δοκιμασμένες ρυθμίσεις για κάθε συμβατό μοντέλο στο Redmi Note 4 (`3.5 GB RAM`), ανάλογα με το branch/μοντέλο που χρησιμοποιείται:
+
+| Μοντέλο | Μέγεθος / RAM | Chat Template | Map Chunk (λέξεις) | Παράμετροι `llama-completion` | Σημειώσεις |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`gemma-3-1b-it` (`Q4_K_M`)** *(τρέχον branch)* | ~806 MB / ~1.1–1.6 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Το χαμηλότερο `--repeat-penalty` και η ρητή εντολή ελληνικού αλφαβήτου αποτρέπουν την αλλαγή γλώσσας (π.χ. σε αραβικά). |
+| **`qwen2.5-1.5b-instruct` (`Q4_K_M`)** *(`main`)* | ~1.1 GB / ~1.5–1.9 GB RAM | `<\|im_start\|>system` / `user` / `assistant` (`<\|im_end\|>`) | `250` | `--temp 0.1` (Map) / `0.2` (Reduce) `--repeat-penalty 1.15` | Σταθερό στα ελληνικά, ελαφρώς πιο αργό από το 1B. |
+| **`gemma-2-2b-it` (`Q3_K_M` / `IQ4_XS`)** | ~1.2–1.3 GB / ~1.8–2.2 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Καλύτερη ποιότητα ελληνικών, αλλά οριακό στη RAM (αξιοποιεί swap). |
+
+> **Σημείωση για `whisper-cli`:** Χρησιμοποιούνται `-l el -mc 0 --no-fallback -et 2.4` ώστε να αποφεύγονται loops επανάληψης λέξεων σε σημεία σιωπής ή θορύβου.

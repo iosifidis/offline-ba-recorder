@@ -9,7 +9,7 @@ This documentation describes the installation, configuration, and usage of a ful
 The architecture is 100% touch-first—requiring no keyboard and no internet connection during field interviews:
 1. **Audio Recording:** `termux-microphone-record` (via `Termux:API`) records the interview in AAC (`.m4a`) format, and `ffmpeg` automatically converts it to 16 kHz mono PCM `.wav`.
 2. **Transcription (Speech-to-Text):** `whisper.cpp` (`whisper-cli`) with the quantized Greek model `ggml-small-q5_1.bin` produces a full Greek transcript.
-3. **Map-Reduce Requirements Analysis (LLM):** To prevent information loss during long client meetings, the transcript is split into 1,200-word chunks. `llama.cpp` (`llama-completion`) running `Qwen2.5-1.5B-Instruct (Q4_K_M)` extracts key facts per chunk (Map) and synthesizes a structured **Business Analysis Report** in Markdown (Reduce).
+3. **Map-Reduce Requirements Analysis (LLM):** To prevent information loss during long client meetings, the transcript is split into 180-word chunks. `llama.cpp` (`llama-completion`) running `Gemma-3-1B-IT (Q4_K_M)` extracts key facts per chunk (Map) and synthesizes a structured **Business Analysis Report** in Markdown (Reduce).
 
 ---
 
@@ -30,9 +30,9 @@ All three Termux packages must be installed from **F-Droid** so they share the s
 ### Termux Packages
 - `git`, `cmake`, `clang`, `make`, `wget`, `coreutils`, `findutils`, `termux-api`, `ffmpeg`, `openssh`
 
-### AI Models (~1.3 GB total)
+### AI Models (~1.0 GB total)
 - **Whisper:** `ggml-small-q5_1.bin` (~182 MB)
-- **LLM:** `qwen2.5-1.5b-instruct-q4_k_m.gguf` (~1.1 GB)
+- **LLM:** `gemma-3-1b-it-Q4_K_M.gguf` (~806 MB)
 
 ---
 
@@ -74,7 +74,7 @@ All three Termux packages must be installed from **F-Droid** so they share the s
 4. Launch Termux on the device (to initialize its bootstrap environment) and run `scripts/install_on_device.sh`:
    - Updates Termux packages and installs `git`, `cmake`, `clang`, `make`, `wget`, `termux-api`, `ffmpeg`, `openssh`.
    - Compiles `whisper.cpp` (`-j4`) and downloads the `small-q5_1` model.
-   - Compiles `llama.cpp` (`-DLLAMA_CURL=OFF`, `--target llama-completion llama-cli`) and downloads `qwen2.5-1.5b-instruct-q4_k_m.gguf`.
+   - Compiles `llama.cpp` (`-DLLAMA_CURL=OFF`, `--target llama-completion llama-cli`) and downloads `gemma-3-1b-it-Q4_K_M.gguf`.
    - Enables `allow-external-apps = true` in `~/.termux/termux.properties` and runs `termux-reload-settings`.
 5. Place the operational scripts in Termux:
    - `scripts/ba-engine.sh` → `~/ba-engine.sh`
@@ -108,7 +108,7 @@ All three Termux packages must be installed from **F-Droid** so they share the s
         - Tap `2_Stop_And_Analyze.sh` on the Home Screen widget.
       - A confirmation toast appears and the phone can be locked/put away. In the background, the pipeline runs sequentially:
         1. **`⏳ [1/2] Απομαγνητοφώνηση...`**: Converts `.m4a → .wav` (`ffmpeg`) and transcribes speech to Greek text (`whisper-cli`).
-        2. **`🧠 [2/2] Ανάλυση Απαιτήσεων BA...`**: Splits text into 1,200-word chunks and runs Map-Reduce synthesis via `Qwen2.5-1.5B` (`llama-completion`).
+        2. **`🧠 [2/2] Ανάλυση Απαιτήσεων BA...`**: Splits text into 180-word chunks and runs Map-Reduce synthesis via `Gemma-3-1B` (`llama-completion`).
    3. **Completion:**
       - Once analysis finishes, the device vibrates and displays: **`✅ Ολοκληρώθηκε η Ανάλυση BA (<CLIENT>)`**.
 
@@ -162,7 +162,7 @@ mkdir -p "$WORK_DIR"
 WHISPER_BIN="$HOME/whisper.cpp/build/bin/whisper-cli"
 WHISPER_MODEL="$HOME/whisper.cpp/models/ggml-small-q5_1.bin"
 LLAMA_BIN="$HOME/llama.cpp/build/bin/llama-completion"
-LLAMA_MODEL="$HOME/llama.cpp/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+LLAMA_MODEL="$HOME/llama.cpp/models/gemma-3-1b-it-Q4_K_M.gguf"
 PID_FILE="$HOME/.ba_recording.pid"
 
 CLIENT_NAME="${1:-client}"
@@ -238,7 +238,10 @@ ffmpeg -y -i "$RAW_AUDIO" -ar 16000 -ac 1 -c:a pcm_s16le "$AUDIO_FILE" >/dev/nul
   -m "$WHISPER_MODEL" \
   -f "$AUDIO_FILE" \
   -l el \
-  -t 6 \
+  -t 3 \
+  -mc 0 \
+  --no-fallback \
+  -et 2.4 \
   -otxt \
   -of "${BASE_FILE}_transcript" >/dev/null 2>&1
 
@@ -246,11 +249,11 @@ ffmpeg -y -i "$RAW_AUDIO" -ar 16000 -ac 1 -c:a pcm_s16le "$AUDIO_FILE" >/dev/nul
 termux-notification \
   --id "ba_proc" \
   --title "🧠 [2/2] Ανάλυση Απαιτήσεων BA..." \
-  --content "Επεξεργασία τμημάτων με Qwen2.5-1.5B..." \
+  --content "Επεξεργασία τμημάτων με Gemma-3-1B..." \
   --ongoing
 
-# Σπάσιμο του transcript σε κομμάτια των 700 λέξεων (ασφαλές για -c 2048 και 3.5GB RAM)
-tr -s "[:space:]" "\n" < "$TRANSCRIPT_FILE" | split -l 700 -d - "$TMP_DIR/words_"
+# Σπάσιμο του transcript σε κομμάτια των 180 λέξεων (~900-1150 tokens στα Ελληνικά, ασφαλές για -c 2048)
+tr -s "[:space:]" "\n" < "$TRANSCRIPT_FILE" | split -l 180 -d - "$TMP_DIR/words_"
 
 COMBINED_NOTES="$TMP_DIR/combined_notes.txt"
 : > "$COMBINED_NOTES"
@@ -262,12 +265,13 @@ for WORD_FILE in "$TMP_DIR"/words_*; do
   MAP_PROMPT="$TMP_DIR/map_prompt_${CHUNK_IDX}.txt"
 
   cat << EOP > "$MAP_PROMPT"
-<|im_start|>system
-Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια. Γράψε συνοπτικά bullet points στα Ελληνικά.<|im_end|>
-<|im_start|>user
+<start_of_turn>user
+Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια.
+Απάντησε ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά με συνοπτικά bullet points.
+
 Απόσπασμα #$CHUNK_IDX:
-$CHUNK_TEXT<|im_end|>
-<|im_start|>assistant
+$CHUNK_TEXT<end_of_turn>
+<start_of_turn>model
 EOP
 
   echo "--- Σημειώσεις Τμήματος $CHUNK_IDX ---" >> "$COMBINED_NOTES"
@@ -275,10 +279,14 @@ EOP
     -m "$LLAMA_MODEL" \
     -f "$MAP_PROMPT" \
     -c 2048 \
+    -b 256 \
     -n 512 \
-    -t 6 \
-    --temp 0.1 \
-    --repeat-penalty 1.15 \
+    -t 3 \
+    --temp 0.3 \
+    --top-k 64 \
+    --top-p 0.95 \
+    --min-p 0.0 \
+    --repeat-penalty 1.05 \
     --no-display-prompt -no-cnv \
     -e >> "$COMBINED_NOTES"
   echo "" >> "$COMBINED_NOTES"
@@ -289,10 +297,10 @@ done
 # --- Τελική Σύνθεση (Reduce) ---
 REDUCE_PROMPT="$TMP_DIR/reduce_prompt.txt"
 cat << EOP > "$REDUCE_PROMPT"
-<|im_start|>system
+<start_of_turn>user
 Είσαι Senior Business & Systems Analyst. Συνθέτεις τις σημειώσεις μιας συνέντευξης πελάτη σε ένα ολοκληρωμένο, επαγγελματικό έγγραφο απαιτήσεων στα Ελληνικά.
-Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.<|im_end|>
-<|im_start|>user
+Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.
+
 Με βάση τις παρακάτω εξαχθείσες σημειώσεις από όλη τη διάρκεια της συνέντευξης, σύνταξε την τελική ανάλυση στις εξής 5 ενότητες:
 
 1. **Σύνοψη Συνέντευξης (Executive Summary)** (3-5 προτάσεις)
@@ -302,8 +310,10 @@ cat << EOP > "$REDUCE_PROMPT"
 5. **Ανοιχτά Ερωτήματα & Ασάφειες προς Διευκρίνιση (Open Questions)**
 
 Σημειώσεις Συνέντευξης:
-$(cat "$COMBINED_NOTES")<|im_end|>
-<|im_start|>assistant
+$(cat "$COMBINED_NOTES")
+
+Σημαντικό: Γράψε όλη την ανάλυση ΑΠΟΚΛΕΙΣΤΙΚΑ στην ελληνική γλώσσα (ελληνικό αλφάβητο). Μην χρησιμοποιήσεις καμία άλλη γλώσσα.<end_of_turn>
+<start_of_turn>model
 EOP
 
 {
@@ -318,10 +328,14 @@ EOP
     -m "$LLAMA_MODEL" \
     -f "$REDUCE_PROMPT" \
     -c 3072 \
+    -b 256 \
     -n 1024 \
-    -t 6 \
-    --temp 0.2 \
-    --repeat-penalty 1.15 \
+    -t 3 \
+    --temp 0.3 \
+    --top-k 64 \
+    --top-p 0.95 \
+    --min-p 0.0 \
+    --repeat-penalty 1.05 \
     --no-display-prompt -no-cnv \
     -e
 } > "$SUMMARY_FILE"
@@ -376,7 +390,7 @@ fi
   - `allow-external-apps = true` enabled in `~/.termux/termux.properties`.
 - **Binaries & Models:**
   - `~/whisper.cpp/build/bin/whisper-cli` (`5.5M`) + `ggml-small-q5_1.bin` (`182M`).
-  - `~/llama.cpp/build/bin/llama-completion` + `qwen2.5-1.5b-instruct-q4_k_m.gguf` (`1.1G`).
+  - `~/llama.cpp/build/bin/llama-completion` + `gemma-3-1b-it-Q4_K_M.gguf` (`806M`, branch `feat/gemma-3-1b`).
 - **End-to-End Pipeline:**
   - `termux-toast` & `termux-notification`: verified notification creation and removal.
   - `termux-microphone-record -e aac` → `ffmpeg` (`.m4a` → 16 kHz mono `.wav`) → `whisper-cli -l el`: successfully produced transcript output.
@@ -411,3 +425,17 @@ fi
 - **Use `llama-completion` for batch/script pipelines:** In recent `llama.cpp` builds, `llama-completion -no-cnv` replaces `llama-cli` for non-interactive shell automation.
 - **Verify Android audio container formats:** `termux-microphone-record` wraps Android's `MediaRecorder` (AAC/AMR/Opus); including `ffmpeg` in the pipeline guarantees 100% compatibility with `whisper.cpp`.
 - **Thermal & power management:** Using `-t 6` (instead of 8) and `-j4` during compilation avoids thermal throttling and OOM on the Snapdragon 625, while `termux-wake-lock` ensures uninterrupted background execution with the screen off.
+
+---
+
+## 8. LLM Model Settings & Comparison
+
+The table below summarizes the tested configurations for compatible models on the Redmi Note 4 (`3.5 GB RAM`), depending on the branch/model in use:
+
+| Model | Size / RAM | Chat Template | Map Chunk (words) | `llama-completion` Flags | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`gemma-3-1b-it` (`Q4_K_M`)** *(current branch)* | ~806 MB / ~1.1–1.6 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Lower `--repeat-penalty` and explicit Greek-only prompt anchoring prevent language/script drift (e.g., into Arabic). |
+| **`qwen2.5-1.5b-instruct` (`Q4_K_M`)** *(`main`)* | ~1.1 GB / ~1.5–1.9 GB RAM | `<\|im_start\|>system` / `user` / `assistant` (`<\|im_end\|>`) | `250` | `--temp 0.1` (Map) / `0.2` (Reduce) `--repeat-penalty 1.15` | Stable in Greek, slightly slower than 1B. |
+| **`gemma-2-2b-it` (`Q3_K_M` / `IQ4_XS`)** | ~1.2–1.3 GB / ~1.8–2.2 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Better Greek quality, but tight on RAM (relies on swap). |
+
+> **Note for `whisper-cli`:** Uses `-l el -mc 0 --no-fallback -et 2.4` to prevent word-repetition loops during silence or background hum.
