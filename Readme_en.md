@@ -286,7 +286,7 @@ EOP
     --top-k 64 \
     --top-p 0.95 \
     --min-p 0.0 \
-    --repeat-penalty 1.05 \
+    --repeat-penalty 1.1 \
     --no-display-prompt -no-cnv \
     -e >> "$COMBINED_NOTES"
   echo "" >> "$COMBINED_NOTES"
@@ -335,7 +335,7 @@ EOP
     --top-k 64 \
     --top-p 0.95 \
     --min-p 0.0 \
-    --repeat-penalty 1.05 \
+    --repeat-penalty 1.1 \
     --no-display-prompt -no-cnv \
     -e
 } > "$SUMMARY_FILE"
@@ -434,8 +434,8 @@ The table below summarizes the tested configurations for compatible models on th
 
 | Model | Size / RAM | Chat Template | Map Chunk (words) | `llama-completion` Flags | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`gemma-3-1b-it` (`Q4_K_M`)** *(current branch)* | ~806 MB / ~1.1–1.6 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Lower `--repeat-penalty` and explicit Greek-only prompt anchoring prevent language/script drift (e.g., into Arabic). |
+| **`gemma-3-1b-it` (`Q4_K_M`)** *(current branch)* | ~806 MB / ~1.1–1.6 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.1` | Lower `--repeat-penalty` and explicit Greek-only prompt anchoring prevent language/script drift (e.g., into Arabic). |
 | **`qwen2.5-1.5b-instruct` (`Q4_K_M`)** *(`main`)* | ~1.1 GB / ~1.5–1.9 GB RAM | `<\|im_start\|>system` / `user` / `assistant` (`<\|im_end\|>`) | `250` | `--temp 0.1` (Map) / `0.2` (Reduce) `--repeat-penalty 1.15` | Stable in Greek, slightly slower than 1B. |
-| **`gemma-2-2b-it` (`Q3_K_M` / `IQ4_XS`)** | ~1.2–1.3 GB / ~1.8–2.2 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Better Greek quality, but tight on RAM (relies on swap). |
+| **`gemma-2-2b-it` (`Q3_K_M` / `IQ4_XS`)** | ~1.2–1.3 GB / ~1.8–2.2 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.1` | Better Greek quality, but tight on RAM (relies on swap). |
 
 > **Note for `whisper-cli`:** Uses `-l el -mc 0 --no-fallback -et 2.4` to prevent word-repetition loops during silence or background hum.

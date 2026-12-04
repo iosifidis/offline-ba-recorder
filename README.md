@@ -283,7 +283,7 @@ EOP
     --top-k 64 \
     --top-p 0.95 \
     --min-p 0.0 \
-    --repeat-penalty 1.05 \
+    --repeat-penalty 1.1 \
     --no-display-prompt -no-cnv \
     -e >> "$COMBINED_NOTES"
   echo "" >> "$COMBINED_NOTES"
@@ -332,7 +332,7 @@ EOP
     --top-k 64 \
     --top-p 0.95 \
     --min-p 0.0 \
-    --repeat-penalty 1.05 \
+    --repeat-penalty 1.1 \
     --no-display-prompt -no-cnv \
     -e
 } > "$SUMMARY_FILE"
@@ -431,8 +431,8 @@ fi
 
 | Μοντέλο | Μέγεθος / RAM | Chat Template | Map Chunk (λέξεις) | Παράμετροι `llama-completion` | Σημειώσεις |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`gemma-3-1b-it` (`Q4_K_M`)** *(τρέχον branch)* | ~806 MB / ~1.1–1.6 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Το χαμηλότερο `--repeat-penalty` και η ρητή εντολή ελληνικού αλφαβήτου αποτρέπουν την αλλαγή γλώσσας (π.χ. σε αραβικά). |
+| **`gemma-3-1b-it` (`Q4_K_M`)** *(τρέχον branch)* | ~806 MB / ~1.1–1.6 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.1` | Το χαμηλότερο `--repeat-penalty` και η ρητή εντολή ελληνικού αλφαβήτου αποτρέπουν την αλλαγή γλώσσας (π.χ. σε αραβικά). |
 | **`qwen2.5-1.5b-instruct` (`Q4_K_M`)** *(`main`)* | ~1.1 GB / ~1.5–1.9 GB RAM | `<\|im_start\|>system` / `user` / `assistant` (`<\|im_end\|>`) | `250` | `--temp 0.1` (Map) / `0.2` (Reduce) `--repeat-penalty 1.15` | Σταθερό στα ελληνικά, ελαφρώς πιο αργό από το 1B. |
-| **`gemma-2-2b-it` (`Q3_K_M` / `IQ4_XS`)** | ~1.2–1.3 GB / ~1.8–2.2 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05` | Καλύτερη ποιότητα ελληνικών, αλλά οριακό στη RAM (αξιοποιεί swap). |
+| **`gemma-2-2b-it` (`Q3_K_M` / `IQ4_XS`)** | ~1.2–1.3 GB / ~1.8–2.2 GB RAM | `<start_of_turn>user` ... `<end_of_turn>` / `<start_of_turn>model` | `180` | `--temp 0.3 --top-k 64 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.1` | Καλύτερη ποιότητα ελληνικών, αλλά οριακό στη RAM (αξιοποιεί swap). |
 
 > **Σημείωση για `whisper-cli`:** Χρησιμοποιούνται `-l el -mc 0 --no-fallback -et 2.4` ώστε να αποφεύγονται loops επανάληψης λέξεων σε σημεία σιωπής ή θορύβου.

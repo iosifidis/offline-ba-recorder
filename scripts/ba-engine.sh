@@ -147,15 +147,17 @@ for WORD_FILE in "$TMP_DIR"/words_*; do
 
   cat << EOP > "$MAP_PROMPT"
 <start_of_turn>user
-Είσαι Business Analyst. Εξάγεις ΜΟΝΟ τα ουσιαστικά γεγονότα, προβλήματα, λειτουργικές απαιτήσεις, περιορισμούς και ερωτήματα από το απόσπασμα συνέντευξης. Μη χάνεις καμία λεπτομέρεια.
-Απάντησε ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά με συνοπτικά bullet points.
+Διάβασε το παρακάτω απόσπασμα συζήτησης/συνέντευξης και κατέγραψε ΜΟΝΟ τα πραγματικά στοιχεία που αναφέρονται ρητά: πρόσωπα, εργαλεία λογισμικού, υποδομές (VMs/servers), προβλήματα, απαιτήσεις, αποφάσεις και ερωτήματα.
+Γράψε σύντομες τηλεγραφικές κουκκίδες στα Ελληνικά (αποκλειστικά ελληνικό αλφάβητο και τεχνικούς όρους). Αν το απόσπασμα δεν περιέχει ουσιαστικές πληροφορίες, γράψε μόνο: ΚΑΜΙΑ ΠΛΗΡΟΦΟΡΙΑ.
 
 Απόσπασμα #$CHUNK_IDX:
 $CHUNK_TEXT<end_of_turn>
 <start_of_turn>model
+- 
 EOP
 
   echo "--- Σημειώσεις Τμήματος $CHUNK_IDX ---" >> "$COMBINED_NOTES"
+  echo -n "- " >> "$COMBINED_NOTES"
   "$LLAMA_BIN" \
     -m "$LLAMA_MODEL" \
     -f "$MAP_PROMPT" \
@@ -167,7 +169,7 @@ EOP
     --top-k 64 \
     --top-p 0.95 \
     --min-p 0.0 \
-    --repeat-penalty 1.05 \
+    --repeat-penalty 1.1 \
     --no-display-prompt -no-cnv \
     -e >> "$COMBINED_NOTES"
   echo "" >> "$COMBINED_NOTES"
@@ -189,11 +191,13 @@ while [ "$(wc -w < "$COMBINED_NOTES")" -gt 450 ]; do
     R_PROMPT="$TMP_DIR/r_prompt_${REDUCE_ROUND}_$(basename "$R_FILE").txt"
     cat << EOP > "$R_PROMPT"
 <start_of_turn>user
-Είσαι Business Analyst. Συγχώνευσε και συμπύκνωσε τις παρακάτω σημειώσεις ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά διατηρώντας όλα τα ουσιαστικά γεγονότα, απαιτήσεις και ερωτήματα σε σύντομα bullet points.
+Συγχώνευσε και συμπύκνωσε τις παρακάτω σημειώσεις ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά σε σύντομες τηλεγραφικές κουκκίδες. Διατήρησε όλα τα πρόσωπα, εργαλεία, υποδομές, απαιτήσεις, αποφάσεις και ερωτήματα χωρίς να προσθέσεις τίποτα δικό σου.
 
 $R_TEXT<end_of_turn>
 <start_of_turn>model
+- 
 EOP
+    echo -n "- " >> "$NEXT_NOTES"
     "$LLAMA_BIN" \
       -m "$LLAMA_MODEL" \
       -f "$R_PROMPT" \
@@ -205,7 +209,7 @@ EOP
       --top-k 64 \
       --top-p 0.95 \
       --min-p 0.0 \
-      --repeat-penalty 1.05 \
+      --repeat-penalty 1.1 \
       --no-display-prompt -no-cnv \
       -e >> "$NEXT_NOTES"
     echo "" >> "$NEXT_NOTES"
@@ -219,32 +223,31 @@ done
 REDUCE_PROMPT="$TMP_DIR/reduce_prompt.txt"
 cat << EOP > "$REDUCE_PROMPT"
 <start_of_turn>user
-Είσαι Senior Business & Systems Analyst. Συνθέτεις τις σημειώσεις μιας συνέντευξης πελάτη σε ένα ολοκληρωμένο, επαγγελματικό έγγραφο απαιτήσεων στα Ελληνικά.
-Απαγορεύεται να επινοήσεις πληροφορίες που δεν υπάρχουν στις σημειώσεις. Χρησιμοποίησε καθαρό Markdown.
+Είσαι Senior Business & Systems Analyst. Σύνταξε μια αναφορά συνάντησης / ανάλυσης απαιτήσεων σε καθαρό Markdown, ΑΠΟΚΛΕΙΣΤΙΚΑ στα Ελληνικά (ελληνικό αλφάβητο και τεχνικοί όροι).
+Βασίσου ΑΠΟΚΛΕΙΣΤΙΚΑ στα παρακάτω καταγεγραμμένα γεγονότα. Αν για κάποια ενότητα δεν υπάρχουν στοιχεία, γράψε «Δεν αναφέρθηκε στη συζήτηση» — απαγορεύεται να επινοήσεις πελάτη, σενάρια ή γενικές απαιτήσεις.
 
-Με βάση τις παρακάτω εξαχθείσες σημειώσεις από όλη τη διάρκεια της συνέντευξης, σύνταξε την τελική ανάλυση στις εξής 5 ενότητες:
+Δόμησε την αναφορά στις εξής 5 ενότητες:
+## 1. Σύνοψη Συνάντησης (Executive Summary)
+## 2. Προβλήματα, Στόχοι & Προκλήσεις (Pain Points & Goals)
+## 3. Λειτουργικές Απαιτήσεις / Τεχνικές Αποφάσεις & Εργαλεία (Requirements & Stack)
+## 4. Μη Λειτουργικές Απαιτήσεις, Υποδομές & Περιορισμοί (Security, VMs, Budget, Χρονοδιάγραμμα)
+## 5. Επόμενα Βήματα & Ανοιχτά Ερωτήματα (Action Items & Open Questions)
 
-1. **Σύνοψη Συνέντευξης (Executive Summary)** (3-5 προτάσεις)
-2. **Επιχειρηματικά Προβλήματα & Στόχοι (Pain Points)**
-3. **Λειτουργικές Απαιτήσεις (Functional Requirements)**
-4. **Μη Λειτουργικές Απαιτήσεις & Περιορισμοί (Security, Integrations, Budget, Χρονοδιάγραμμα)**
-5. **Ανοιχτά Ερωτήματα & Ασάφειες προς Διευκρίνιση (Open Questions)**
-
-Σημειώσεις Συνέντευξης:
-$(cat "$COMBINED_NOTES")
-
-Σημαντικό: Γράψε όλη την ανάλυση ΑΠΟΚΛΕΙΣΤΙΚΑ στην ελληνική γλώσσα (ελληνικό αλφάβητο). Μην χρησιμοποιήσεις καμία άλλη γλώσσα.<end_of_turn>
+Καταγεγραμμένα Γεγονότα:
+$(cat "$COMBINED_NOTES")<end_of_turn>
 <start_of_turn>model
+## 1. Σύνοψη Συνάντησης (Executive Summary)
 EOP
 
 {
-  echo "# Business Analysis: $CLIENT_NAME"
+  echo "# Business & Technical Analysis: $CLIENT_NAME"
   echo "- **Ημερομηνία:** $(date +"%d/%m/%Y %H:%M")"
   echo "- **Αρχείο Ήχου:** \`$(basename "$AUDIO_FILE")\`"
   echo "- **Απομαγνητοφώνηση:** \`$(basename "$TRANSCRIPT_FILE")\`"
   echo ""
   echo "---"
   echo ""
+  echo "## 1. Σύνοψη Συνάντησης (Executive Summary)"
   "$LLAMA_BIN" \
     -m "$LLAMA_MODEL" \
     -f "$REDUCE_PROMPT" \
@@ -256,7 +259,7 @@ EOP
     --top-k 64 \
     --top-p 0.95 \
     --min-p 0.0 \
-    --repeat-penalty 1.05 \
+    --repeat-penalty 1.1 \
     --no-display-prompt -no-cnv \
     -e
 } > "$SUMMARY_FILE"
